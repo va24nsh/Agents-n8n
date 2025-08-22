@@ -1,0 +1,1062 @@
+{
+  "name": "CH_RM_S",
+  "nodes": [
+    {
+      "parameters": {
+        "resource": "customer",
+        "operation": "getAll",
+        "returnAll": true,
+        "filters": {}
+      },
+      "type": "n8n-nodes-base.stripe",
+      "typeVersion": 1,
+      "position": [
+        -1392,
+        -832
+      ],
+      "id": "6e43e80b-a8c7-488d-9c18-af9cf54a3383",
+      "name": "Get Customer Data",
+      "credentials": {
+        "stripeApi": {
+          "id": "qRugHhU1cGjlc7gj",
+          "name": "Stripe account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://app.posthog.com/api/projects/{{ $env.POSTHOG_PROJECT_ID }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.POSTHOG_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"after\": \"2024-05-01T00:00:00Z\",\n  \"before\": \"2024-05-08T23:59:59Z\",\n  \"event\": \"feature_used\",\n  \"properties\": [\n    {\n      \"key\": \"distinct_id\",\n      \"value\": {{ $json.email }},\n      \"operator\": \"exact\",\n      \"type\": \"event\"\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -896,
+        -832
+      ],
+      "id": "358bb82b-81b6-4885-99e0-293d6e780bf0",
+      "name": "PostHog Api"
+    },
+    {
+      "parameters": {
+        "url": "=https://{{ $env.ZENDESK_SUBDOMAIN }}.zendesk.com/api/v2/search.json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "=type:ticket status<solved requester:{{$json.email}}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -1392,
+        -496
+      ],
+      "id": "6143203f-581f-48bf-866f-2bb931c0bf7d",
+      "name": "Zendesk API",
+      "executeOnce": false,
+      "alwaysOutputData": false,
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "v5CoeVxUu64fgWaS",
+          "name": "Zendesk Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "65d45f0a-69a3-444d-b760-4ef18ae093da",
+              "name": "stripe_status",
+              "value": "={{ $json.subscriptions.data[0].default_payment_method.status }}",
+              "type": "string"
+            },
+            {
+              "id": "acea46a9-a0fa-415e-9b09-1b33e03b1816",
+              "name": "email",
+              "value": "={{ $json.email }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1168,
+        -832
+      ],
+      "id": "8a142262-cbca-451a-9994-5aebe8af3493",
+      "name": "Card Status"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "484b2e09-f6f6-400f-a1d0-75f0e2411033",
+              "name": "email",
+              "value": "={{ $('Get Email').item.json.email }}",
+              "type": "string"
+            },
+            {
+              "id": "f275bae3-4ebb-4cd7-a3ac-0abd1e8b85fa",
+              "name": "count",
+              "value": "={{ $json.count || 0 }}",
+              "type": "number"
+            },
+            {
+              "id": "646ff118-b872-4193-bb90-fd103398c443",
+              "name": "usage_score",
+              "value": "={{ $('Usage').item.json.usage_score }}",
+              "type": "string"
+            },
+            {
+              "id": "5f8ff46e-68e3-4914-8397-72b38c8869d5",
+              "name": "stripe_status",
+              "value": "={{ $('Usage').item.json.stripe_status }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1168,
+        -496
+      ],
+      "id": "053acd15-32fc-44f1-bef6-c8addf77e20b",
+      "name": "Tickets",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a916edf1-22a0-4cee-a065-55e73d5478f6",
+              "name": "usage_score",
+              "value": "={{ $json.results[0].properties.count }}",
+              "type": "number"
+            },
+            {
+              "id": "85e575e1-1a90-4eea-a016-8fca587ac70a",
+              "name": "email",
+              "value": "={{ $json.results[0].properties.email }}",
+              "type": "string"
+            },
+            {
+              "id": "9cd94e3c-4a70-4372-957d-54be0bff8dc3",
+              "name": "stripe_status",
+              "value": "={{ $('Card Status').item.json.stripe_status }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -704,
+        -832
+      ],
+      "id": "1e716809-00bd-4f61-ae33-b9d14720d819",
+      "name": "Usage"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "de2a0ea6-72f0-47e1-a5b1-e04c0d7960cd",
+              "name": "score",
+              "value": "={{ JSON.parse($json.content.parts[0].text).score }}",
+              "type": "number"
+            },
+            {
+              "id": "6a9ea78e-33ed-42bf-bf89-d1ffccee7c13",
+              "name": "reason",
+              "value": "={{ JSON.parse($json.content.parts[0].text).reason }}",
+              "type": "string"
+            },
+            {
+              "id": "46725789-2fbe-4aa2-97c3-6c5b45904c8c",
+              "name": "email",
+              "value": "={{ JSON.parse($json.content.parts[0].text).email }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1392,
+        -96
+      ],
+      "id": "c230ed1e-78e5-491c-bdd6-47afe86ea6ce",
+      "name": "Score/Reason"
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "737446629457067",
+        "recipientPhoneNumber": "+919690620146",
+        "textBody": "=RED ALERT for {{ $json.email }}. Score: {{ $json.score }}. Reason: {{ $json.reason }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1,
+      "position": [
+        -672,
+        -272
+      ],
+      "id": "576180f0-8d78-425a-a247-c1900a9cde1a",
+      "name": "Whatsapp Critical",
+      "webhookId": "9a7a820b-794a-4df7-8f0c-7b7882bbdae2",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "Ai32yGCiu6GJdglB",
+          "name": "WhatsApp account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1zBL_UlfRN5kpXBPDhFdeyDDWbHdAf3Qx1w11uGifH1s",
+          "mode": "list",
+          "cachedResultName": "testing...",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1zBL_UlfRN5kpXBPDhFdeyDDWbHdAf3Qx1w11uGifH1s/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 949958436,
+          "mode": "list",
+          "cachedResultName": "Sheet2",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1zBL_UlfRN5kpXBPDhFdeyDDWbHdAf3Qx1w11uGifH1s/edit#gid=949958436"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Email": "={{ $json.email }}",
+            "Reason": "={{ $json.reason }}",
+            "Score": "={{ $json.score }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Score",
+              "displayName": "Score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Reason",
+              "displayName": "Reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -672,
+        -96
+      ],
+      "id": "7145f185-4df6-4abe-a785-e5925c95eb4f",
+      "name": "Update Healthy",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "srlDkQMlpPppVKUh",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1zBL_UlfRN5kpXBPDhFdeyDDWbHdAf3Qx1w11uGifH1s",
+          "mode": "list",
+          "cachedResultName": "testing...",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1zBL_UlfRN5kpXBPDhFdeyDDWbHdAf3Qx1w11uGifH1s/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 949958436,
+          "mode": "list",
+          "cachedResultName": "Sheet2",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1zBL_UlfRN5kpXBPDhFdeyDDWbHdAf3Qx1w11uGifH1s/edit#gid=949958436"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Email": "={{ $json.email }}",
+            "Reason": "={{ $json.reason }}",
+            "Score": "={{ $json.score }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Score",
+              "displayName": "Score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Reason",
+              "displayName": "Reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -672,
+        96
+      ],
+      "id": "3d6274c1-7885-4df6-a04d-8fa0dbcc3a16",
+      "name": "Update Warnings",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "srlDkQMlpPppVKUh",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.score }}",
+                    "rightValue": 4,
+                    "operator": {
+                      "type": "number",
+                      "operation": "lte"
+                    },
+                    "id": "19296b20-37c9-41aa-9156-5c8c1cd4304c"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Critical"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "1edcb8a7-171b-4aff-963a-a0c04ae06aa4",
+                    "leftValue": "={{ $json.score }}",
+                    "rightValue": 7,
+                    "operator": {
+                      "type": "number",
+                      "operation": "gt"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Healthy"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "416bb21c-67f1-434e-a66d-c0f47d4d6497",
+                    "leftValue": "={{ $json.score }}",
+                    "rightValue": 7,
+                    "operator": {
+                      "type": "number",
+                      "operation": "lte"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Warning"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        -1072,
+        -112
+      ],
+      "id": "e14caea1-4e18-4ccd-9b7f-83ea29998ad6",
+      "name": "Case"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are a highly experienced Customer Success Manager. Your task is to analyze the provided data for a customer and provide a health score from 1-10 (10 is perfectly healthy) and a concise, one-sentence reason for the score. ALWAYS respond in this format only and nothing else with it: \"{\\n  \\\"score\\\": number,\\n  \\\"reason\\\": \\\"string\\\",\\n  \\\"email\\\": \\\"string\\\"\\n}\". Do not start and end with the following: ```json or ```",
+              "role": "model"
+            },
+            {
+              "content": "=Please analyze this customer's health with the email: {{ $json.email }}, stripe payment card status: {{ $json.stripe_status }}, usage score from posthog: {{ $json.usage_score }} and number of open tickets on zendesk: {{ $json.count }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        -880,
+        -496
+      ],
+      "id": "fe68f57e-b3f0-4efd-a69c-ec2cd094bd9d",
+      "name": "AI Analyst",
+      "executeOnce": true,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "nfHwGpjKOE6Bk9lr",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Stripe API to get financial details\nCard active status and plan details\n",
+        "height": 240,
+        "width": 400,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1440,
+        -912
+      ],
+      "typeVersion": 1,
+      "id": "20695b86-5d14-4919-88a3-3166bc019353",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "## Zendesk API to get support data\nCount of the tickets opened by customers",
+        "height": 240,
+        "width": 400,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1440,
+        -576
+      ],
+      "typeVersion": 1,
+      "id": "f85ae743-90e4-4958-a096-f81d6088f01c",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "## Posthog API to get usage data\nScore based on the key feature's usage",
+        "height": 240,
+        "width": 368
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -944,
+        -912
+      ],
+      "typeVersion": 1,
+      "id": "bb24c37d-da0f-4141-bc89-280d8f6c33aa",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "## AI Analyst\nAnalyse the data with a score and reason",
+        "height": 240,
+        "width": 368,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -944,
+        -576
+      ],
+      "typeVersion": 1,
+      "id": "3a4f661b-a71e-4fef-843b-39f621d9f5ed",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "content": "## Updates\nWhatsapp -- Criticals\nGoogle Sheets -- Warning/Healthy",
+        "height": 544,
+        "width": 624,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1088,
+        -288
+      ],
+      "typeVersion": 1,
+      "id": "cf2b4dc0-2e16-4242-9953-5d34ca0042f1",
+      "name": "Sticky Note4"
+    },
+    {
+      "parameters": {
+        "content": "## Data Re-Structure",
+        "height": 224,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1440,
+        -160
+      ],
+      "typeVersion": 1,
+      "id": "83d528a9-0b1b-4044-944a-e4c4f7edb82d",
+      "name": "Sticky Note5"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {}
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1728,
+        -832
+      ],
+      "id": "a67031a5-98e8-4f89-bf38-16c426da3eae",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "content": "## Daily Trigger",
+        "height": 192,
+        "width": 256,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1808,
+        -880
+      ],
+      "typeVersion": 1,
+      "id": "dc67018f-6fe9-4fd8-a597-77a921b6299f",
+      "name": "Sticky Note6"
+    }
+  ],
+  "pinData": {
+    "Get Customer Data": [
+      {
+        "json": {
+          "id": "cus_healthy123",
+          "email": "healthy@company.com",
+          "name": "Healthy Co.",
+          "subscriptions": {
+            "data": [
+              {
+                "id": "sub_789",
+                "status": "active",
+                "default_payment_method": {
+                  "card": {
+                    "brand": "visa",
+                    "last4": "4242"
+                  },
+                  "status": "usable"
+                },
+                "plan": {
+                  "amount": 9900
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "json": {
+          "id": "cus_warning456",
+          "email": "warning@startup.io",
+          "name": "Warning Startup",
+          "subscriptions": {
+            "data": [
+              {
+                "id": "sub_101",
+                "status": "active",
+                "default_payment_method": {
+                  "status": "error",
+                  "error": {
+                    "code": "card_declined"
+                  }
+                },
+                "plan": {
+                  "amount": 4900
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "json": {
+          "id": "cus_critical789",
+          "email": "critical@oldcorp.com",
+          "name": "Critical Corp",
+          "subscriptions": {
+            "data": [
+              {
+                "id": "sub_202",
+                "status": "past_due",
+                "default_payment_method": {
+                  "status": "error",
+                  "error": {
+                    "code": "card_declined"
+                  }
+                },
+                "plan": {
+                  "amount": 19900
+                }
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "PostHog Api": [
+      {
+        "json": {
+          "results": [
+            {
+              "properties": {
+                "email": "healthy@company.com",
+                "count": 87
+              }
+            }
+          ]
+        }
+      },
+      {
+        "json": {
+          "results": [
+            {
+              "properties": {
+                "email": "warning@startup.io",
+                "count": 8
+              }
+            }
+          ]
+        }
+      },
+      {
+        "json": {
+          "results": [
+            {
+              "properties": {
+                "email": "critical@oldcorp.com",
+                "count": 0
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "Card Status": [
+      {
+        "json": {
+          "stripe_status": "usable",
+          "email": "healthy@company.com"
+        }
+      },
+      {
+        "json": {
+          "stripe_status": "error",
+          "email": "warning@startup.io"
+        }
+      },
+      {
+        "json": {
+          "stripe_status": "error",
+          "email": "critical@oldcorp.com"
+        }
+      }
+    ],
+    "Zendesk API": [
+      {
+        "json": {
+          "results": [],
+          "count": 0
+        }
+      },
+      {
+        "json": {
+          "results": [
+            {
+              "id": 1001,
+              "subject": "Bug: Report export is broken",
+              "priority": "high",
+              "status": "open",
+              "requester": {
+                "email": "warning@startup.io"
+              }
+            },
+            {
+              "id": 1002,
+              "subject": "How to integrate with API?",
+              "priority": "normal",
+              "status": "open",
+              "requester": {
+                "email": "warning@startup.io"
+              }
+            }
+          ],
+          "count": 2
+        }
+      },
+      {
+        "json": {
+          "results": [
+            {
+              "id": 501,
+              "subject": "URGENT: System is down, cannot access anything",
+              "priority": "urgent",
+              "status": "open",
+              "updated_at": "2023-10-15T14:30:00Z",
+              "requester": {
+                "email": "critical@oldcorp.com"
+              }
+            }
+          ],
+          "count": 1
+        }
+      }
+    ],
+    "Tickets": [
+      {
+        "json": {
+          "email": "warning@startup.io",
+          "count": 2,
+          "usage_score": 0,
+          "stripe_status": "error"
+        }
+      },
+      {
+        "json": {
+          "email": "critical@oldcorp.com",
+          "count": 1,
+          "usage_score": 8,
+          "stripe_status": "error"
+        }
+      },
+      {
+        "json": {
+          "email": "healthy@company.com",
+          "count": 0,
+          "usage_score": 87,
+          "stripe_status": "usable"
+        }
+      }
+    ],
+    "Usage": [
+      {
+        "json": {
+          "usage_score": 87,
+          "email": "healthy@company.com",
+          "stripe_status": "usable"
+        }
+      },
+      {
+        "json": {
+          "usage_score": 8,
+          "email": "warning@startup.io",
+          "stripe_status": "error"
+        }
+      },
+      {
+        "json": {
+          "usage_score": 0,
+          "email": "critical@oldcorp.com",
+          "stripe_status": "error"
+        }
+      }
+    ],
+    "AI Analyst": [
+      {
+        "json": {
+          "content": {
+            "parts": [
+              {
+                "text": "{\n  \"score\": 1,\n  \"reason\": \"The customer has a payment error, zero product usage, and two open support tickets, indicating severe disengagement and immediate churn risk.\",\n  \"email\": \"warning@startup.io\"\n}"
+              }
+            ],
+            "role": "model"
+          },
+          "finishReason": "STOP",
+          "index": 0
+        }
+      }
+    ],
+    "Score/Reason": [
+      {
+        "json": {
+          "score": 1,
+          "reason": "The customer has a payment error, zero product usage, and two open support tickets, indicating severe disengagement and immediate churn risk.",
+          "email": "warning@startup.io"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "PostHog Api": {
+      "main": [
+        [
+          {
+            "node": "Usage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Customer Data": {
+      "main": [
+        [
+          {
+            "node": "Card Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zendesk API": {
+      "main": [
+        [
+          {
+            "node": "Tickets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Card Status": {
+      "main": [
+        [
+          {
+            "node": "PostHog Api",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tickets": {
+      "main": [
+        [
+          {
+            "node": "AI Analyst",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Usage": {
+      "main": [
+        [
+          {
+            "node": "Zendesk API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score/Reason": {
+      "main": [
+        [
+          {
+            "node": "Case",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Case": {
+      "main": [
+        [
+          {
+            "node": "Whatsapp Critical",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update Healthy",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update Warnings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Analyst": {
+      "main": [
+        [
+          {
+            "node": "Score/Reason",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Customer Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "62ed7fb8-5f33-4d5d-aa62-6b1372e0d8ee",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "08c2ab8cfdad277c0b4971c868266dca82de739171cff421b59b1cacbf489b67"
+  },
+  "id": "Jh3nE58dPdUKw2yB",
+  "tags": []
+}
